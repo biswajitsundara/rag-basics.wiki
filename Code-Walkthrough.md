@@ -81,3 +81,82 @@ client = OpenAI(base_url=OLLAMA_API_BASE, api_key=OLLAMA_API_KEY)
 ```
 * Adds each dictionary to the documents list.
 * Returns the full list of document dictionaries.
+
+```python
+def load_documents_from_directory(directory_path):
+    print("==== Loading documents from directory ====")
+    documents = []
+    for filename in os.listdir(directory_path):
+        if filename.endswith(".txt"):
+            with open(os.path.join(directory_path, filename), "r", encoding="utf-8") as file:
+                documents.append({"id": filename, "text": file.read()})
+    return documents
+```
+
+### Function 2: split_text(text, chunk_size=1000, chunk_overlap=20)
+
+* Creates an empty list called chunks.
+* Starts reading text from the beginning (start = 0).
+* Repeatedly slices the text into chunks of 1000 characters.
+* Each new chunk overlaps the previous one by 20 characters to preserve context.
+* Stops when the entire text has been split.
+* Returns the list of text chunks.
+
+```python
+def split_text(text, chunk_size=1000, chunk_overlap=20):
+    chunks = []
+    start = 0
+    while start < len(text):
+        end = start + chunk_size
+        chunks.append(text[start:end])
+        start = end - chunk_overlap
+    return chunks
+```
+To summarize `load_documents_from_directory()` Loads all .txt files into memory as dictionaries.
+<br>`split_text()` → Breaks large text into smaller overlapping pieces for easier processing (like embedding or search).
+
+## Step 5
+This code ingests text files `from a folder` into `ChromaDB` — a vector database used for storing and searching document embeddings.
+* Basically it loads .txt files 
+* splits each file into smaller text chunks 
+* Stores all chunks to chromaDB for later search or retrieval
+```python
+# ======================================================
+# 5️⃣ Ingest Data into ChromaDB
+# ======================================================
+directory_path = "./company_docs"
+documents = load_documents_from_directory(directory_path)
+print(f"Loaded {len(documents)} documents")
+
+chunked_documents = []
+for doc in documents:
+    chunks = split_text(doc["text"])
+    print("==== Splitting docs into chunks ====")
+    for i, chunk in enumerate(chunks):
+        chunked_documents.append({"id": f"{doc['id']}_chunk{i+1}", "text": chunk})
+
+print(f"Split documents into {len(chunked_documents)} chunks")
+
+for doc in chunked_documents:
+    print(f"==== Adding {doc['id']} to collection ====")
+    collection.add(ids=[doc["id"]], documents=[doc["text"]])
+
+print("✅ Data ingestion complete.")
+```
+* `directory_path = "./company_docs"` 
+<br> → Sets the folder path containing `txt` files
+* `documents = load_documents_from_directory(directory_path)` 
+<br> → Loads all text files into a list of dictionaries like `{"id": "file1.txt", "text": "file content"}`
+* Loop through each document and split the text into 1000 characters with small overlaps 9as defined earlier)
+```python
+for doc in documents:
+    chunks = split_text(doc["text"])
+```
+* Gives each chunk an unique id, e.g `file1.txt_chunk3`
+```python
+{"id": f"{doc['id']}_chunk{i+1}", "text": chunk}
+```
+* Adds each chunk to the dictionary `chunked_documents.append(...)`
+* Loop through each text chunks and adds into the `ChromaDB` collection.
+* The embedding function (set earlier) automatically converts each chunk into a vector before storing.
+
